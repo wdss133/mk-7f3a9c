@@ -28,7 +28,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ALT_CLOUDFLARE_ACCOUNT_ID }}
       D1_DATABASE_ID: ${{ secrets.ALT_D1_DATABASE_ID }}
       KV_NAMESPACE_ID: ${{ secrets.ALT_KV_NAMESPACE_ID }}
-      OBF: "0"
+      OBF: ${{ vars.OBF }}
 
     steps:
       - uses: actions/checkout@v4
@@ -65,10 +65,16 @@ jobs:
           sed -i "s|^project_link = .*|project_link = \"\"|g" wrangler-run.toml
           python3 - <<'PY'
           p = 'wrangler-run.toml'
-          s = open(p).read()
-          if 'nodejs_compat' not in s:
-              s = s.replace('keep_vars = true', 'keep_vars = true\ncompatibility_flags = ["nodejs_compat"]', 1)
-          open(p, 'w').write(s)
+          lines = open(p).read().splitlines()
+          if not any('nodejs_compat' in ln for ln in lines):
+              out = []
+              for ln in lines:
+                  out.append(ln)
+                  if ln.strip().startswith('compatibility_date'):
+                      out.append('compatibility_flags = ["nodejs_compat"]')
+              lines = out
+          open(p, 'w').write('\n'.join(lines) + '\n')
+          assert 'nodejs_compat' in open(p).read(), 'FATAL: nodejs_compat injection failed'
           PY
           sed -n '1,22p' wrangler-run.toml
           sed -i '/\[build\]/,$d' wrangler-run.toml
