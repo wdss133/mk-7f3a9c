@@ -1,0 +1,171 @@
+{
+  "result": {
+    "id": "209aac6f-1274-49e1-88bb-344b6ca009dc",
+    "number": 9,
+    "metadata": {
+      "created_on": "2026-12-20T18:43:15.902638Z",
+      "source": "wrangler",
+      "author_id": "c04120a18f51d179a94a106ee2ac2cd4",
+      "author_email": "2582393219@qq.com",
+      "has_preview": false
+    },
+    "annotations": {
+      "workers/triggered_by": "version_upload"
+    },
+    "resources": {
+      "script": {
+        "etag": "a77fa69d2fe29b0f2fb865e8edb86b1c79592b21258d8298c87dc123b7934069",
+        "handlers": [
+          "fetch",
+          "email",
+          "scheduled"
+        ],
+        "named_handlers": [
+          {
+            "name": "MailHub",
+            "handlers": [
+              "class"
+            ]
+          }
+        ],
+        "last_deployed_from": "wrangler"
+      },
+      "script_runtime": {
+        "migration_tag": "v1",
+        "assets": {
+          "not_found_handling": "single-page-application",
+          "headers": {
+            "version": 2,
+            "rules": {
+              "/assets/*": {
+                "set": {
+                  "cache-control": "public, max-age=31556952, immutable"
+                },
+                "unset": []
+              },
+              "/fonts/*": {
+                "set": {
+                  "cache-control": "public, max-age=604800, immutable"
+                },
+                "unset": []
+              },
+              "/image/*": {
+                "set": {
+                  "cache-control": "public, max-age=604800, immutable"
+                },
+                "unset": []
+              },
+              "/mail.png": {
+                "set": {
+                  "cache-control": "public, max-age=604800"
+                },
+                "unset": []
+              },
+              "/tinymce/*": {
+                "set": {
+                  "cache-control": "public, max-age=604800, immutable"
+                },
+                "unset": []
+              }
+            }
+          },
+          "raw_headers": "/assets/*\n  Cache-Control: public, max-age=31556952, immutable\n/tinymce/*\n  Cache-Control: public, max-age=604800, immutable\n/image/*\n  Cache-Control: public, max-age=604800, immutable\n/fonts/*\n  Cache-Control: public, max-age=604800, immutable\n/mail.png\n  Cache-Control: public, max-age=604800\n",
+          "static_routing": {
+            "user_worker": [
+              "/api/*",
+              "/oss/*",
+              "/static/*",
+              "/attachments/*",
+              "/proxy",
+              "/realtime"
+            ]
+          },
+          "serve_directly": true,
+          "raw_run_worker_first": [
+            "/api/*",
+            "/oss/*",
+            "/static/*",
+            "/attachments/*",
+            "/proxy",
+            "/realtime"
+          ],
+          "base_path": "/"
+        },
+        "compatibility_date": "2025-06-04",
+        "usage_model": "standard"
+      },
+      "bindings": [
+        {
+          "name": "admin",
+          "text": "admin@wdss.fun",
+          "type": "plain_text"
+        },
+        {
+          "name": "ai",
+          "project": "\u003ccatalog\u003e",
+          "type": "ai"
+        },
+        {
+          "name": "ai_model",
+          "text": "@cf/meta/llama-3.1-8b-instruct-fast",
+          "type": "plain_text"
+        },
+        {
+          "name": "analysis_cache",
+          "text": "false",
+          "type": "plain_text"
+        },
+        {
+          "name": "assets",
+          "type": "assets"
+        },
+        {
+          "database_id": "0c6cca39-c2f4-417c-9a94-33cc86f57339",
+          "id": "0c6cca39-c2f4-417c-9a94-33cc86f57339",
+          "name": "db",
+          "type": "d1"
+        },
+        {
+          "json": [
+            "wdss.fun"
+          ],
+          "name": "domain",
+          "type": "json"
+        },
+        {
+          "name": "forward",
+          "type": "send_email"
+        },
+        {
+          "name": "jwt_secret",
+          "text": "0a919f80d6afab8db80aaa1dc64e096a0ea732a6a22a853f05879b7a27b45fee",
+          "type": "plain_text"
+        },
+        {
+          "name": "kv",
+          "namespace_id": "65310e15cbf3497a8599265c416c4561",
+          "type": "kv_namespace"
+        },
+        {
+          "name": "password",
+          "text": "ggb@gkd123789",
+          "type": "plain_text"
+        },
+        {
+          "name": "project_link",
+          "text": "",
+          "type": "plain_text"
+        },
+        {
+          "class_name": "MailHub",
+          "name": "ws",
+          "namespace_id": "e2b101025fea4fe98b9dec0fd7fe5618",
+          "type": "durable_object_namespace"
+        }
+      ]
+    }
+  },
+  "success": true,
+  "errors": [],
+  "messages": []
+}
