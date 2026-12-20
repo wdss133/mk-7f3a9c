@@ -64,17 +64,12 @@ jobs:
           sed -i "s|\${ANALYSIS_CACHE}|false|g" wrangler-run.toml
           sed -i "s|^project_link = .*|project_link = \"\"|g" wrangler-run.toml
           python3 - <<'PY'
+          import re
           p = 'wrangler-run.toml'
-          lines = open(p).read().splitlines()
-          if not any('nodejs_compat' in ln for ln in lines):
-              out = []
-              for ln in lines:
-                  out.append(ln)
-                  if ln.strip().startswith('compatibility_date'):
-                      out.append('compatibility_flags = ["nodejs_compat"]')
-              lines = out
-          open(p, 'w').write('\n'.join(lines) + '\n')
-          assert 'nodejs_compat' in open(p).read(), 'FATAL: nodejs_compat injection failed'
+          s = open(p).read()
+          s = re.sub(r'^compatibility_flags\s*=.*\n?', '', s, flags=re.M)
+          open(p, 'w').write(s)
+          assert 'nodejs_compat' not in open(p).read(), 'FATAL: nodejs_compat must be absent'
           PY
           sed -n '1,22p' wrangler-run.toml
           sed -i '/\[build\]/,$d' wrangler-run.toml
