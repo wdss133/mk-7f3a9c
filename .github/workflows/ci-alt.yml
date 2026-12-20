@@ -28,7 +28,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ALT_CLOUDFLARE_ACCOUNT_ID }}
       D1_DATABASE_ID: ${{ secrets.ALT_D1_DATABASE_ID }}
       KV_NAMESPACE_ID: ${{ secrets.ALT_KV_NAMESPACE_ID }}
-      OBF: ${{ vars.OBF }}
+      OBF: "0"
 
     steps:
       - uses: actions/checkout@v4
