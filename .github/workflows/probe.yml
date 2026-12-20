@@ -1,0 +1,72 @@
+name: probe
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: ./mail-worker
+        run: pnpm install --frozen-lockfile --ignore-scripts 2>&1 | tail -3
+      - name: Prepare config
+        working-directory: ./mail-worker
+        env:
+          NAME: ${{ secrets.NAME }}
+          CUSTOM_DOMAIN: ${{ secrets.CUSTOM_DOMAIN }}
+          DOMAIN: ${{ secrets.DOMAIN }}
+          ADMIN: ${{ secrets.ADMIN }}
+          PASSWORD: ${{ secrets.PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+        run: |
+          cp wrangler-action.toml wrangler-run.toml
+          sed -i '/\[\[r2_buckets\]\]/,/^$/d' wrangler-run.toml
+          sed -i "s|\${NAME}|${NAME}|g" wrangler-run.toml
+          sed -i "s|^database_name = .*|database_name = \"mk-7f3a9c\"|g" wrangler-run.toml
+          sed -i "s|\${CUSTOM_DOMAIN}|${CUSTOM_DOMAIN}|g" wrangler-run.toml
+          sed -i "s|\"\${DOMAIN}\"|${DOMAIN}|g" wrangler-run.toml
+          sed -i "s|\${ADMIN}|${ADMIN}|g" wrangler-run.toml
+          sed -i "s|\${PASSWORD}|${PASSWORD}|g" wrangler-run.toml
+          sed -i "s|\${JWT_SECRET}|${JWT_SECRET}|g" wrangler-run.toml
+          sed -i "s|\${D1_DATABASE_ID}|${D1_DATABASE_ID}|g" wrangler-run.toml
+          sed -i "s|\${KV_NAMESPACE_ID}|${KV_NAMESPACE_ID}|g" wrangler-run.toml
+          sed -i "s|\${AI_MODEL}|${AI_MODEL}|g" wrangler-run.toml
+          sed -i '/\[build\]/,$d' wrangler-run.toml
+          # 移除 assets 绑定，用极简脚本
+          sed -i '/\[assets\]/,/^$/d' wrangler-run.toml
+          sed -i '/^assets = /d' wrangler-run.toml
+          cat > src/probe.js <<'JS'
+          export default {
+            fetch() {
+              return new Response('PROBE-ALIVE', { status: 200 });
+            },
+            email() {},
+            scheduled() {},
+            async fetch(req) { return new Response('PROBE-ALIVE', { status: 200 }); }
+          };
+          JS
+          sed -i 's|^main = .*|main = "src/probe.js"|' wrangler-run.toml
+          echo "=== config ==="
+          cat wrangler-run.toml | head -30
+      - name: Deploy probe
+        working-directory: ./mail-worker
+        env:
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm wrangler deploy -c wrangler-run.toml 2>&1 | tail -20
+          sleep 10
+          echo "=== probe custom domain ==="
+          curl -s -o /dev/null -w "c=%{http_code}\n" --max-time 20 "https://${{ secrets.CUSTOM_DOMAIN }}/"
+          curl -s --max-time 20 "https://${{ secrets.CUSTOM_DOMAIN }}/" | head -c 100
