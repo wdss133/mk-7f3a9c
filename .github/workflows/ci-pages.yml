@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 30
 
     env:
-      PAGES_PROJECT: rbesk
+      PAGES_PROJECT: kzqwp
       WORKER_NAME: ${{ secrets.ALT_NAME }}
       DOMAIN: ${{ secrets.ALT_DOMAIN }}
       CUSTOM_DOMAIN: ${{ secrets.ALT_PAGES_DOMAIN }}
