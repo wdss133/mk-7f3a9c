@@ -63,7 +63,7 @@ script_name = "${process.env.WORKER_NAME}"
 [vars]
 ai_model = "${process.env.AI_MODEL}"
 analysis_cache = "false"
-domain = "${process.env.DOMAIN}"
+domain = ${process.env.DOMAIN}
 admin = "${process.env.ADMIN}"
 password = "${process.env.PASSWORD}"
 jwt_secret = "${process.env.JWT_SECRET}"
