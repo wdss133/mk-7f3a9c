@@ -1,0 +1,133 @@
+name: pages-alt
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ci-pages.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: pages-alt
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      PAGES_PROJECT: rbesk
+      WORKER_NAME: ${{ secrets.ALT_NAME }}
+      DOMAIN: ${{ secrets.ALT_DOMAIN }}
+      CUSTOM_DOMAIN: ${{ secrets.ALT_PAGES_DOMAIN }}
+      ADMIN: ${{ secrets.ALT_ADMIN }}
+      PASSWORD: ${{ secrets.ALT_PASSWORD }}
+      JWT_SECRET: ${{ secrets.ALT_JWT_SECRET }}
+      AI_MODEL: ${{ secrets.ALT_AI_MODEL }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ALT_CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ALT_CLOUDFLARE_ACCOUNT_ID }}
+      D1_DATABASE_ID: ${{ secrets.ALT_D1_DATABASE_ID }}
+      KV_NAMESPACE_ID: ${{ secrets.ALT_KV_NAMESPACE_ID }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4.1.0
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependencies
+        working-directory: ./mail-worker
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend
+        working-directory: ./mail-vue
+        run: |
+          pnpm install --frozen-lockfile
+          sed -i "s|^VITE_PWA_NAME = .*|VITE_PWA_NAME = 'Vault'|" .env.release
+          sed -i "s|^VITE_APP_TITLE = .*|VITE_APP_TITLE = 'Vault'|" .env.release
+          pnpm run build
+
+      - name: Rebrand
+        working-directory: ./mail-worker
+        run: |
+          python3 - <<'PY'
+          import re, pathlib
+          p = pathlib.Path('dist/index.html')
+          s = p.read_text(encoding='utf-8')
+          s = re.sub(r'<title>.*?</title>', '<title>Vault</title>', s, flags=re.S)
+          s = re.sub(r'<meta name="description"[^>]*>', '', s)
+          s = s.replace('alt="Cloud Mail"', 'alt="Vault"')
+          p.write_text(s, encoding='utf-8')
+          m = pathlib.Path('dist/manifest.webmanifest')
+          if m.exists():
+              t = m.read_text(encoding='utf-8').replace('Cloud Mail', 'Vault')
+              m.write_text(t, encoding='utf-8')
+          print('rebranded', len(s))
+          PY
+
+      - name: Bundle worker
+        working-directory: ./mail-worker
+        run: |
+          set -e
+          cp wrangler-action.toml wrangler-run.toml
+          sed -i '/\[\[r2_buckets\]\]/,/^$/d' wrangler-run.toml
+          sed -i "s|\${NAME}|${WORKER_NAME}|g" wrangler-run.toml
+          sed -i "s|^database_name = .*|database_name = \"mk-7f3a9c\"|g" wrangler-run.toml
+          sed -i "s|\${CUSTOM_DOMAIN}|${CUSTOM_DOMAIN}|g" wrangler-run.toml
+          sed -i "s|\"\${DOMAIN}\"|${DOMAIN}|g" wrangler-run.toml
+          sed -i "s|\${ADMIN}|${ADMIN}|g" wrangler-run.toml
+          sed -i "s|\${PASSWORD}|${PASSWORD}|g" wrangler-run.toml
+          sed -i "s|\${JWT_SECRET}|${JWT_SECRET}|g" wrangler-run.toml
+          sed -i "s|\${D1_DATABASE_ID}|${D1_DATABASE_ID}|g" wrangler-run.toml
+          sed -i "s|\${KV_NAMESPACE_ID}|${KV_NAMESPACE_ID}|g" wrangler-run.toml
+          sed -i "s|\${AI_MODEL}|${AI_MODEL}|g" wrangler-run.toml
+          sed -i "s|\${ANALYSIS_CACHE}|false|g" wrangler-run.toml
+          sed -i "s|^project_link = .*|project_link = \"\"|g" wrangler-run.toml
+          python3 - <<'PY'
+          import re
+          p='wrangler-run.toml'; s=open(p).read()
+          s=re.sub(r'^compatibility_flags\s*=.*\n?','',s,flags=re.M)
+          s=re.sub(r'^compatibility_date\s*=.*\n?','compatibility_date = "2025-06-04"\ncompatibility_flags = ["nodejs_compat"]\n',s,flags=re.M,count=1)
+          open(p,'w').write(s)
+          assert 'nodejs_compat' in s
+          PY
+          sed -i '/\[build\]/,$d' wrangler-run.toml
+          # dry-run bundle (no deploy)
+          pnpm wrangler deploy --dry-run --outdir=./.bundle -c wrangler-run.toml
+          SRC=$(ls ./.bundle/*.js | head -1)
+          echo "bundle=$SRC"
+          npx --yes javascript-obfuscator@4.2.2 "$SRC" \
+            --output ./.bundle/app.js \
+            --compact true \
+            --identifier-names-generator hexadecimal \
+            --string-array true \
+            --string-array-encoding base64 \
+            --string-array-threshold 0.75 \
+            --rename-globals false \
+            --self-defending false \
+            --dead-code-injection false \
+            --control-flow-flattening false
+
+      - name: Build pages output
+        working-directory: ./mail-worker
+        run: node build-pages.mjs
+
+      - name: Deploy to Pages
+        working-directory: ./mail-worker
+        run: |
+          pnpm wrangler pages deploy ./pages-dist --project-name "${PAGES_PROJECT}" --branch main 2>&1 | tee pages-deploy.log
+          grep -Eo 'https://[a-z0-9.-]+\.pages\.dev' pages-deploy.log | head -1 || true
+
+      - name: Verify pages.dev
+        run: |
+          echo "--- pages.dev ---"
+          C=$(curl -s -o /tmp/hp -w "%{http_code}" -L --max-time 30 "https://${PAGES_PROJECT}.pages.dev/" || echo 000)
+          echo "pages_status=$C"
+          head -c 200 /tmp/hp || true
+          echo
