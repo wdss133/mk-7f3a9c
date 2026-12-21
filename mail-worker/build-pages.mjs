@@ -29,12 +29,13 @@ if (!fs.existsSync(BUNDLE)) throw new Error('.bundle/app.js missing: run dry-run
 rmrf(OUT);
 cp(DIST, OUT);
 
-// Patch assets binding name: Workers env.assets -> Pages env.ASSETS
+// Patch assets binding name: Workers env.assets -> Pages env.ASSETS.
+// esbuild may rename the param (env -> env2), so match `.assets.fetch(` instead of `env.assets`.
 let code = fs.readFileSync(BUNDLE, 'utf8');
-const before = (code.match(/env\.assets\b/g) || []).length;
-code = code.replace(/env\.assets\b/g, 'env.ASSETS');
-const after = (code.match(/env\.ASSETS\b/g) || []).length;
-console.log('patched env.assets -> env.ASSETS:', before, 'occurrences (now', after, ')');
+const before = (code.match(/\.assets\.fetch\(/g) || []).length;
+code = code.replace(/\.assets\.fetch\(/g, '.ASSETS.fetch(');
+const after = (code.match(/\.ASSETS\.fetch\(/g) || []).length;
+console.log('patched .assets.fetch -> .ASSETS.fetch:', before, 'occurrences (now', after, ')');
 fs.writeFileSync(path.join(OUT, '_worker.js'), code);
 console.log('wrote _worker.js', code.length, 'bytes');
 
@@ -63,7 +64,7 @@ script_name = "${process.env.WORKER_NAME}"
 [vars]
 ai_model = "${process.env.AI_MODEL}"
 analysis_cache = "false"
-domain = ${process.env.DOMAIN}
+domain = ${JSON.stringify(process.env.DOMAIN)}
 admin = "${process.env.ADMIN}"
 password = "${process.env.PASSWORD}"
 jwt_secret = "${process.env.JWT_SECRET}"

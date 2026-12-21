@@ -102,11 +102,10 @@ jobs:
           pnpm wrangler deploy --dry-run --outdir=./.bundle -c wrangler-run.toml
           SRC=$(ls ./.bundle/*.js | head -1)
           echo "bundle=$SRC"
-          # Pages exposes assets as env.ASSETS (Workers uses env.assets) -> patch before obfuscation
-          echo "--- debug: assets refs in bundle ---"
-          grep -o '.\{0,30\}assets\.fetch.\{0,10\}' "$SRC" | head -5 || true
-          sed -i 's/env\.assets/env.ASSETS/g' "$SRC"
-          echo "env.ASSETS occurrences: $(grep -c 'env\.ASSETS' "$SRC" || true)"
+          # Pages exposes assets as env.ASSETS (Workers uses env.assets).
+          # esbuild may rename the param (env -> env2), so patch on `.assets.fetch(`.
+          sed -i 's/\.assets\.fetch(/.ASSETS.fetch(/g' "$SRC"
+          echo ".ASSETS.fetch occurrences: $(grep -o '\.ASSETS\.fetch(' "$SRC" | wc -l || true)"
           npx --yes javascript-obfuscator@4.2.2 "$SRC" \
             --output ./.bundle/app.js \
             --compact true \
